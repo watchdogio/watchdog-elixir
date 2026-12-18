@@ -1,17 +1,15 @@
 # Watchdog for Elixir
 
-[![GitHub v0.1.1](https://img.shields.io/badge/GitHub-v0.1.1-24292f)](https://github.com/watchdogio/watchdog-elixir/releases/tag/v0.1.1)
+[![GitHub v0.1.1](https://img.shields.io/badge/GitHub-v0.1.1-24292f)](https://github.com/watchdogio/watchdog-elixir/releases/tag/v0.1.1) [![Hex pending](https://img.shields.io/badge/Hex-pending-966100)](#install)
 
 Use a small client struct with OTP’s JSON encoder, TLS verification and HTTP client. No external dependencies.
 
 ## Install
 
-[Download the v0.1.1 source](https://github.com/watchdogio/watchdog-elixir/archive/refs/tags/v0.1.1.zip) or see [Development](#development) for local setup. For current registry availability, check the [release notes](https://github.com/watchdogio/watchdog-elixir/releases/tag/v0.1.1).
-
-Use Elixir 1.18+ with Erlang/OTP 27+ and trusted CA certificates. Add this entry to `deps/0` in `mix.exs` and run `mix deps.get`.
+Use Elixir 1.18+ with Erlang/OTP 27+ and trusted CA certificates. While Hex publication is pending, add this Git dependency to `deps/0` in `mix.exs` and run `mix deps.get`.
 
 ```elixir
-{:watchdog_tracker, "~> 0.1.1"}
+{:watchdog_tracker, github: "watchdogio/watchdog-elixir", tag: "v0.1.1"}
 ```
 
 ## Record a view and an action
