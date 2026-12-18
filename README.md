@@ -1,36 +1,57 @@
 # Watchdog for Elixir
 
-Send a screen view or a custom action to your [Watchdog](https://watchdog.io) site. Each call submits one event and returns the HTTP status. Run the example only after consent and replace the sample values with your public site ID and your own HTTPS endpoint.
+Use a small client struct with OTP’s JSON encoder, TLS verification and HTTP client. No external dependencies.
 
-## Set up
+## Install
 
-Copy `watchdog.ex` into lib. Use Elixir 1.18+ on Erlang/OTP 27+ with system CA certificates. Add `:inets` and `:ssl` to extra_applications in mix.exs.
+Version 0.1.0 is in preparation. The registry commands below apply after publication. For local testing, see [Development](#development).
 
-Configure [POST /insights](https://watchdog.io/docs/first-party#wire-contract-for-any-server) on your server. Keep the proxy key there. Use a fixed URL from trusted configuration. A native client typically sends no Origin header. For strict websites use a separate app site with relaxed origins. Never invent an Origin.
-
-## Record an event
+Use Elixir 1.18+ with Erlang/OTP 27+ and trusted CA certificates. Add this entry to `deps/0` in `mix.exs` and run `mix deps.get`.
 
 ```elixir
-{:ok, status} = Watchdog.send_event("https://example.org/insights", "wd_YOUR_SITE_ID",
-  "SortChanged", "/catalog", %{"sort" => "price"})
+{:watchdog_tracker, "~> 0.1.0"}
 ```
 
-Handle `{:error, :unknown}` for transport failures. Invalid inputs raise ArgumentError.
+## Record a view and an action
 
-Use `pageview` once per visible screen change. An action like `SortChanged` counts separately and does not extend the five-minute online window. Use stable paths without queries, fragments, user IDs or search terms. Keep labels and properties free of personal data. Watchdog stores them in your archive.
+Use your public site ID and your own [first-party HTTPS endpoint](https://watchdog.io/docs/first-party#wire-contract-for-any-server). Keep the proxy key on the server. Run these calls only after consent.
 
-## Check delivery
+```elixir
+client = WatchdogTracker.new("https://example.org/insights", "wd_YOUR_SITE_ID")
+view = WatchdogTracker.pageview(client, "/catalog")
+action = WatchdogTracker.track(client, "SortChanged", "/catalog", %{"sort" => "price"})
+```
 
-| Result | Meaning |
+Match on `{:ok, 202}` for acceptance, `{:ok, status}` for other HTTP statuses, or `{:error, :unknown}` for a transport failure. Validation raises `ArgumentError`. Use JSON-encodable maps with unique string keys. The one-off form is `WatchdogTracker.send_event(endpoint, site, name, path, props)`.
+
+### Phoenix and OTP
+
+Calls block the current process. To isolate work, add `{Task.Supervisor, name: MyApp.Events}` to your application's supervision tree. Start a task after the user action succeeds.
+
+```elixir
+Task.Supervisor.start_child(MyApp.Events, fn ->
+  WatchdogTracker.track(client, "SortChanged", "/catalog", %{"sort" => "price"})
+end)
+```
+
+This is best-effort delivery. A task can be lost on shutdown. Use your browser integration for visitor attribution.
+
+## What gets counted
+
+Send one `pageview` per visible screen change. A custom action such as `SortChanged` counts separately and does not extend the five-minute online window. Use stable paths like `/catalog` without queries, fragments or customer IDs. Properties are stored in your archive. Leave personal information out.
+
+Names must be nonblank and fit in 80 UTF-8 bytes. Paths start with `/` and fit in 1,024 bytes. Serialized properties have a 2,048-byte limit. The entire request must fit in 32,768 bytes.
+
+| Result | How to handle it |
 | --- | --- |
-| 202 | Accepted. Look for the path or action in Real-time. |
-| 204 | Discarded. Do not retry. |
-| 400 or 413 | Check JSON, UTF-8 byte limits and field names. |
-| 403 or 404 | Check site, route, server key and origin settings. |
-| Other status or network failure | Delivery is unconfirmed. Avoid automatic retries to prevent duplicates. |
+| 202 | Accepted. Check the screen or action in Real-time. |
+| 204 | Dropped. Do not retry. |
+| 400 or 413 | Check field names, types and UTF-8 sizes. |
+| 403 or 404 | Check your site ID, proxy route, key and origin policy. |
+| Other status or transport failure | Delivery is uncertain. Replaying the event can double count it. |
 
-The [collection guide](https://watchdog.io/docs/native-apps) covers the wire format. These calls represent the device sending them. A backend sending requests on behalf of visitors must follow the [proxy rules](https://watchdog.io/docs/first-party) to preserve visitor attribution.
+Requests describe the device making the call. Native apps usually omit `Origin`. For strict websites, use a separate app site with relaxed origins. Never fabricate an origin. For server-side forwarding, follow the [proxy rules](https://watchdog.io/docs/first-party) to preserve visitor attribution. See the [collection guide](https://watchdog.io/docs/native-apps) for the wire format.
 
-## Test locally
+## Development
 
-Run `elixir test.exs`.
+Run `mix format --check-formatted`, `mix test` and `mix hex.build`.
